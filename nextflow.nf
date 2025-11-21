@@ -138,7 +138,7 @@ input:
 output:
  path "processed_adata.h5ad"  ,emit:g_12_h5ad00 
 
-container 'quay.io/mustafapir/scvelo_shiny:1.0.2'
+container 'quay.io/mustafapir/scvelo_shiny:1.1.0'
 
 when:
 params.run_velocity == "yes"
