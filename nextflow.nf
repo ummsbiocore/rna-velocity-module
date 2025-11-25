@@ -13,9 +13,9 @@ ch_empty_file_1 = file("$baseDir/.emptyfiles/NO_FILE_1", hidden:true)
 ch_empty_file_2 = file("$baseDir/.emptyfiles/NO_FILE_2", hidden:true)
 ch_empty_file_3 = file("$baseDir/.emptyfiles/NO_FILE_3", hidden:true)
 
-g_2_2_g_1 = params.mask_gtf && file(params.mask_gtf, type: 'any').exists() ? file(params.mask_gtf, type: 'any') : ch_empty_file_1
+g_2_1_g_1 = params.mask_gtf && file(params.mask_gtf, type: 'any').exists() ? file(params.mask_gtf, type: 'any') : ch_empty_file_1
 g_7_0_g_5 = params.cellranger_count && file(params.cellranger_count, type: 'any').exists() ? file(params.cellranger_count, type: 'any') : ch_empty_file_1
-g_9_3_g_1 = file(params.gtf_velo, type: 'any')
+g_9_2_g_1 = file(params.gtf_velo, type: 'any')
 if (params.bam){
    Channel.fromPath(params.bam, type: 'any').map{ file -> tuple(file.baseName, file) }.set{g_10_1_g_5}
 } else {
@@ -37,8 +37,7 @@ input:
  tuple val(name), file(barcodes)
 
 output:
- tuple val("${new_name}"), file("output_files/input.bam"), file("output_files/input.bam.bai")  ,emit:g_5_bamFile00_g_1 
- tuple val("${new_name}"), file("output_files/input_barcodes.tsv.gz")  ,emit:g_5_inputFileTsv11_g_1 
+ path "output_files/*"  ,emit:g_5_outputDir00_g_1 
 
 when:
 params.run_velocity == "yes"
@@ -63,25 +62,70 @@ try {
 	barcodes = ""
 }
 
-new_name = outs.toString().startsWith('NO_FILE')
+run_name = outs.toString().startsWith('NO_FILE')
     ? name
     : outs.toString().replaceFirst(/_outs$/, '')
 
 """
 mkdir -p output_files
 
+echo ${run_name}
+
 if [[ ${outs} == NO_FILE* ]]; then
-    mv ${bam} output_files/input.bam
-    mv ${bai} output_files/input.bam.bai
-    mv ${barcodes} output_files/input_barcodes.tsv.gz
+    # Create a folder using the task name so the structure matches the loop below
+    mkdir -p output_files/${run_name}
+    
+    mv ${bam} output_files/${run_name}/input.bam
+    mv ${bai} output_files/${run_name}/input.bam.bai
+    mv ${barcodes} output_files/${run_name}/input_barcodes.tsv.gz
 
+
+# --- SCENARIO B: Cell Ranger Output Directory ---
 else
-    mv ${outs}/possorted_genome_bam.bam output_files/input.bam
-    mv ${outs}/possorted_genome_bam.bam.bai output_files/input.bam.bai
-    mv ${outs}/filtered_feature_bc_matrix/barcodes.tsv.gz output_files/input_barcodes.tsv.gz
-fi
-echo ${new_name}
+    # Check for Cell Ranger MULTI (Branching structure)
+    if [ -d ${outs}/per_sample_outs ]; then
+        echo "Detected Cell Ranger MULTI structure"
+        
+        # Loop through every directory inside per_sample_outs
+        for sample_dir in ${outs}/per_sample_outs/*; do
+            
+            # Extract the sample name (e.g., "Sample_Alpha")
+            s_name=\$(basename \$sample_dir)
+            
+            # Create a specific folder for this sample
+            target_dir="output_files/\$s_name"
+            mkdir -p "\$target_dir"
+            
+            # Move and Rename BAM
+            # Note: In multi, it is named 'sample_alignments.bam'
+            if [ -f "\$sample_dir/count/sample_alignments.bam" ]; then
+                mv "\$sample_dir/count/sample_alignments.bam" "\$target_dir/input.bam"
+                mv "\$sample_dir/count/sample_alignments.bam.bai" "\$target_dir/input.bam.bai"
+                
+                # Move Barcodes (Ensure we get the filtered matrix, not raw)
+                mv "\$sample_dir/count/sample_filtered_feature_bc_matrix/barcodes.tsv.gz" "\$target_dir/input_barcodes.tsv.gz"
+            else
+                echo "Warning: No count data found for \$s_name in \$sample_dir"
+                rm -rf "\$target_dir" # Clean up empty dir
+            fi
+        done
 
+    # Check for Cell Ranger COUNT (Flat structure)
+    elif [ -f ${outs}/possorted_genome_bam.bam ]; then
+        echo "Detected Cell Ranger COUNT structure"
+        
+        # Use the run_name derived from the folder name
+        mkdir -p output_files/${run_name}
+        
+        mv "${outs}/possorted_genome_bam.bam" output_files/${run_name}/input.bam
+        mv "${outs}/possorted_genome_bam.bam.bai" output_files/${run_name}/input.bam.bai
+        mv "${outs}/filtered_feature_bc_matrix/barcodes.tsv.gz" output_files/${run_name}/input_barcodes.tsv.gz
+
+    else
+        echo "ERROR: Unknown Cell Ranger structure in ${outs}"
+        exit 1
+    fi
+fi
 """
 }
 
@@ -98,8 +142,7 @@ process velocyto {
 
 publishDir params.outdir, mode: 'copy', saveAs: {filename -> if (filename =~ /${name}_output.loom$/) "loom_file/$filename"}
 input:
- tuple val(name), file(bam), file(bai)
- tuple val(name), file(barcodes)
+ tuple val(name), file(bam), file(barcodes)
  path mask_gtf
  path gtf_velo
 
@@ -163,12 +206,11 @@ g_11_2_g_5= g_11_2_g_5.ifEmpty(ch_empty_file_3)
 
 
 prepare_input_velocyto(g_7_0_g_5, ( params.bam ? g_10_1_g_5 : g_10_1_g_5.first() ) , ( params.barcodes ? g_11_2_g_5 : g_11_2_g_5.first() ) )
-g_5_bamFile00_g_1 = prepare_input_velocyto.out.g_5_bamFile00_g_1
-g_5_inputFileTsv11_g_1 = prepare_input_velocyto.out.g_5_inputFileTsv11_g_1
+g_5_outputDir00_g_1 = prepare_input_velocyto.out.g_5_outputDir00_g_1.flatten().map { item -> return tuple( item.name, item / "input.bam", item / "input_barcodes.tsv.gz" ) }
 
 
 
-velocyto(g_5_bamFile00_g_1,g_5_inputFileTsv11_g_1,g_2_2_g_1,g_9_3_g_1)
+velocyto(g_5_outputDir00_g_1,g_2_1_g_1,g_9_2_g_1.first())
 g_1_loom00_g_12 = velocyto.out.g_1_loom00_g_12
 
 
