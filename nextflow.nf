@@ -173,13 +173,12 @@ mv velocyto_out/*.loom ${name}_output.loom
 
 process process_anndata {
 
-publishDir params.outdir, mode: 'copy', saveAs: {filename -> if (filename =~ /processed_adata.h5ad$/) "h5ad_out/$filename"}
 input:
  path loom_file
  path h5ad_file
 
 output:
- path "processed_adata.h5ad"  ,emit:g_12_h5ad00 
+ path "processed_adata.h5ad"  ,emit:g_12_h5ad00_g_15 
 
 container 'quay.io/mustafapir/scvelo_shiny:1.1.0'
 
@@ -199,6 +198,46 @@ preprocess_anndata.py \
 }
 
 
+process process_scVelo {
+
+publishDir params.outdir, mode: 'copy', saveAs: {filename -> if (filename =~ /scvelo_out.h5ad$/) "scVelo_out/$filename"}
+input:
+ path input_adata
+
+output:
+ path "scvelo_out.h5ad"  ,emit:g_15_h5ad00 
+
+container "quay.io/mustafapir/scvelo_shiny:1.1.2"
+
+script:
+
+// clusters = "seurat_clusters" //* @input @description:"Name of clusters column"
+clusters = params.run_annotation == 'yes' ? 'sctype_classification' : 'seurat_clusters'
+
+conditions = params.process_scVelo.conditions
+k_steps = params.process_scVelo.k_steps
+n_macrostates = params.process_scVelo.n_macrostates
+target_clusters = params.process_scVelo.target_clusters
+
+target_clusters_arg = (target_clusters == '') ? '' : "--target_clusters ${target_clusters}"
+
+"""
+
+
+precompute_analysis.py ${input_adata} \
+    --group_col ${clusters} \
+    --condition_col ${conditions} \
+    --k_steps ${k_steps} \
+    --n_macrostates ${n_macrostates} \
+    ${target_clusters_arg} \
+    --output_file scvelo_out.h5ad \
+    --n_jobs 1
+
+"""
+
+}
+
+
 workflow {
 
 g_10_1_g_5= g_10_1_g_5.ifEmpty(ch_empty_file_2) 
@@ -215,7 +254,11 @@ g_1_loom00_g_12 = velocyto.out.g_1_loom00_g_12
 
 
 process_anndata(g_1_loom00_g_12.collect(),g_13_1_g_12)
-g_12_h5ad00 = process_anndata.out.g_12_h5ad00
+g_12_h5ad00_g_15 = process_anndata.out.g_12_h5ad00_g_15
+
+
+process_scVelo(g_12_h5ad00_g_15)
+g_15_h5ad00 = process_scVelo.out.g_15_h5ad00
 
 
 }
