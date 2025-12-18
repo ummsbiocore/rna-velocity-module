@@ -170,6 +170,14 @@ mv velocyto_out/*.loom ${name}_output.loom
 """
 }
 
+//* autofill
+if ($HOSTNAME == "default"){
+    $CPU  = 8
+    $MEMORY = 50
+}
+//* platform
+//* platform
+//* autofill
 
 process process_anndata {
 
@@ -180,7 +188,7 @@ input:
 output:
  path "processed_adata.h5ad"  ,emit:g_12_h5ad00_g_15 
 
-container 'quay.io/mustafapir/scvelo_shiny:1.1.0'
+container 'quay.io/viascientific/scvelo_shiny:1.1.4'
 
 when:
 params.run_velocity == "yes"
@@ -197,6 +205,14 @@ preprocess_anndata.py \
 """
 }
 
+//* autofill
+if ($HOSTNAME == "default"){
+    $CPU  = 16
+    $MEMORY = 64
+}
+//* platform
+//* platform
+//* autofill
 
 process process_scVelo {
 
@@ -207,7 +223,7 @@ input:
 output:
  path "scvelo_out.h5ad"  ,emit:g_15_h5ad00 
 
-container "quay.io/mustafapir/scvelo_shiny:1.1.2"
+container "quay.io/viascientific/scvelo_shiny:1.1.4"
 
 script:
 
