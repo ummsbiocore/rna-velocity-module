@@ -4,7 +4,7 @@ params.outdir = 'results'
 
 if (!params.mask_gtf){params.mask_gtf = ""} 
 if (!params.cellranger_count){params.cellranger_count = ""} 
-if (!params.gtf_velo){params.gtf_velo = ""} 
+if (!params.gtf){params.gtf = ""} 
 if (!params.bam){params.bam = ""} 
 if (!params.barcodes){params.barcodes = ""} 
 if (!params.h5ad_file){params.h5ad_file = ""} 
@@ -15,7 +15,7 @@ ch_empty_file_3 = file("$baseDir/.emptyfiles/NO_FILE_3", hidden:true)
 
 g_2_1_g_1 = params.mask_gtf && file(params.mask_gtf, type: 'any').exists() ? file(params.mask_gtf, type: 'any') : ch_empty_file_1
 g_7_0_g_5 = params.cellranger_count && file(params.cellranger_count, type: 'any').exists() ? file(params.cellranger_count, type: 'any') : ch_empty_file_1
-g_9_2_g_1 = file(params.gtf_velo, type: 'any')
+g_9_2_g_1 = file(params.gtf, type: 'any')
 if (params.bam){
    Channel.fromPath(params.bam, type: 'any').map{ file -> tuple(file.baseName, file) }.set{g_10_1_g_5}
 } else {
@@ -155,18 +155,22 @@ when:
 params.run_velocity == "yes"
 
 script:
-
+println name
+println bam
+println barcodes
 mask_gtf_option = mask_gtf.name.startsWith('NO_FILE') ? "" : "-m ${mask_gtf}"
 
 """
-echo ${name}
 mkdir -p velocyto_out
-
+ls -lha
+pwd
+find .
 cp ${bam} ./local_input.bam
+echo "copy passed"
 velocyto run -b ${barcodes} ${mask_gtf_option} -o velocyto_out local_input.bam ${gtf_velo}
-
+echo "velocyto passed"
 mv velocyto_out/*.loom ${name}_output.loom
-
+echo "mv passed"
 """
 }
 
@@ -265,7 +269,7 @@ g_5_outputDir00_g_1 = prepare_input_velocyto.out.g_5_outputDir00_g_1.flatten().m
 
 
 
-velocyto(g_5_outputDir00_g_1,g_2_1_g_1,g_9_2_g_1.first())
+velocyto(g_5_outputDir00_g_1,g_2_1_g_1,g_9_2_g_1)
 g_1_loom00_g_12 = velocyto.out.g_1_loom00_g_12
 
 
