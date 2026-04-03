@@ -192,7 +192,7 @@ input:
 output:
  path "processed_adata.h5ad"  ,emit:g_12_h5ad00_g_15 
 
-container 'quay.io/viascientific/scvelo_shiny:1.1.4'
+container 'quay.io/ummsbiocore/scvelo_shiny:1.1.4'
 
 when:
 params.run_velocity == "yes"
@@ -227,7 +227,7 @@ input:
 output:
  path "scvelo_out.h5ad"  ,emit:g_15_h5ad00 
 
-container "quay.io/viascientific/scvelo_shiny:1.1.4"
+container "quay.io/ummsbiocore/scvelo_shiny:1.1.4"
 
 script:
 
